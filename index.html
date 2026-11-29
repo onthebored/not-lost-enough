@@ -357,7 +357,7 @@
   <div id="screen-home" class="screen active">
     <div class="app-header">
       <h1>Not Lost Enough</h1>
-      <div class="sub">Field Research Application — v0.13.0</div>
+      <div class="sub">Field Research Application — v0.13.1</div>
     </div>
     <button class="btn" onclick="beginSession()">Wander</button>
     <button class="btn btn-secondary" onclick="openRecords()">Field Log</button>
@@ -1714,19 +1714,14 @@
       if (c) c.style.transform = `rotateX(${dieSpinX}deg) rotateY(${dieSpinY}deg)`;
     }
 
-    // the die tumbles while held; on release it keeps tumbling for as long as it was held,
-    // losing momentum like a real die, and the number keeps cycling until it comes to rest
+    // the die tumbles while held; on release it keeps tumbling at full speed for as long as
+    // it was held, and the number keeps cycling until it comes to rest
     let dieHoldStart = 0, dieCoasting = false, dieCoastStart = 0, dieCoastMs = 0;
 
     function dieSpin() {
-      let k = 1;
-      if (dieCoasting) {
-        const p = Math.min(1, (performance.now() - dieCoastStart) / dieCoastMs);
-        if (p >= 1) { dieSettle(); return; }
-        k = (1 - p) * (1 - p); // ease-out: fast at release, slowing to rest
-      }
-      dieSpinX += dieVelX * k;
-      dieSpinY += dieVelY * k;
+      if (dieCoasting && performance.now() - dieCoastStart >= dieCoastMs) { dieSettle(); return; }
+      dieSpinX += dieVelX;
+      dieSpinY += dieVelY;
       dieApply();
       dieRaf = requestAnimationFrame(dieSpin);
     }
@@ -1776,11 +1771,11 @@
       if (dieCycle) { clearInterval(dieCycle); dieCycle = null; }
       const value = dieCandidate;
       const t = DIE_SHOW[value];
-      dieSpinX += dieMod360(t.x - dieMod360(dieSpinX));
-      dieSpinY += dieMod360(t.y - dieMod360(dieSpinY));
+      dieSpinX += 360 + (t.x - dieMod360(dieSpinX));
+      dieSpinY += 360 + (t.y - dieMod360(dieSpinY));
       const c = document.getElementById('die-cube');
-      if (c) { c.style.transition = 'transform 0.65s cubic-bezier(.2,.8,.3,1)'; dieApply(); }
-      setTimeout(() => { dieRolling = false; resolveRollValue(value, 'die'); }, 670);
+      if (c) { c.style.transition = 'transform 0.7s cubic-bezier(.18,.9,.22,1)'; dieApply(); }
+      setTimeout(() => { dieRolling = false; resolveRollValue(value, 'die'); }, 720);
     }
 
     buildDie();
