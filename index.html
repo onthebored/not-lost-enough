@@ -298,6 +298,18 @@
       text-align: center;
     }
 
+    .home-notice {
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      font-size: 0.68rem;
+      line-height: 1.55;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+    .home-notice p + p { margin-top: 10px; }
+    .home-notice .notice-alert { color: var(--accent); }
+
     .hidden-file { display: none; }
 
     /* ---- PRINT / PDF: wander record, black on white ---- */
@@ -357,7 +369,13 @@
   <div id="screen-home" class="screen active">
     <div class="app-header">
       <h1>Not Lost Enough</h1>
-      <div class="sub">Field Research Application — v0.13.1</div>
+      <div class="sub">Field Research Application — v0.13.3</div>
+    </div>
+    <div class="home-notice">
+      <p>THIS IS AN EXPERIMENTAL APPLICATION // ACTIVELY IN-PROGRESS</p>
+      <p>ONLY WALKING IS PERMITTED // USE SIDEWALKS AND LEGAL WALKWAYS</p>
+      <p>READ PROMPTS WHEN OUT OF THE WAY OF PEDESTRIAN AND AUTO TRAFFIC</p>
+      <p class="notice-alert">STAY ALERT!</p>
     </div>
     <button class="btn" onclick="beginSession()">Wander</button>
     <button class="btn btn-secondary" onclick="openRecords()">Field Log</button>
