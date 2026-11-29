@@ -357,7 +357,7 @@
   <div id="screen-home" class="screen active">
     <div class="app-header">
       <h1>Not Lost Enough</h1>
-      <div class="sub">Field Research Application — v0.12.7</div>
+      <div class="sub">Field Research Application — v0.13.0</div>
     </div>
     <button class="btn" onclick="beginSession()">Wander</button>
     <button class="btn btn-secondary" onclick="openRecords()">Field Log</button>
@@ -463,10 +463,10 @@
         { text: 'Name the poem.', action: 'text', field: 'poemName', placeholder: 'poem title…', show: 'poemText', showLabel: 'Your poem' },
         { text: "Study the sun's position, its direction, and how its light affects your surroundings — then choose a direction to follow based on these observations.", action: 'direction', field: 'direction' },
         { text: 'Explain why this direction was chosen, as detailed as you can, in exactly 7 words.', action: 'timedtext', field: 'directionReason', placeholder: 'exactly 7 words…', seconds: 33, exactWords: 7, clearOnExpire: true },
-        { text: 'Head {{direction}} and search for a tree that suits the title of your poem: “{{poem}}”.', action: 'here', button: 'Found It' },
-        { text: 'Take a picture of the tree and add it to the log.', action: 'capture', photoField: 'treePhoto' },
-        { text: 'Sketch the tree in the next 23 minutes.', action: 'timer', seconds: 1380, label: 'sketch', button: 'Done' },
-        { text: 'Identify a mood or emotion that feels emergent from the sketch, not necessarily the tree.', action: 'textcapture', field: 'sketchMood', placeholder: 'mood or emotion…', photoField: 'sketchPhoto' },
+        { text: 'Head {{direction}} and search for a {{subject}} that suits the title of your poem: “{{poem}}”.', action: 'here', button: 'Found It' },
+        { text: 'Take a picture of the {{subject}} and add it to the log.', action: 'capture', photoField: 'treePhoto' },
+        { text: 'Sketch the {{subject}} in the next 23 minutes.', action: 'timer', seconds: 1380, label: 'sketch', button: 'Done' },
+        { text: 'Identify a mood or emotion that feels emergent from the sketch, not necessarily the {{subject}}.', action: 'textcapture', field: 'sketchMood', placeholder: 'mood or emotion…', photoField: 'sketchPhoto' },
         { text: 'Choose the best word pairing.', action: 'wordpair', sourceField: 'directionReason' },
         { text: 'Which way is home?', action: 'direction', field: 'homeDirection', button: 'This Way' },
         { text: 'Head home, paying close attention to the mood of the sky, including color, clouds, birds, buildings, and how they interact. Find at least one interesting dynamic or insight and report below before reaching home.', action: 'multitext', fields: ['skyNote1', 'skyNote2', 'skyNote3'] },
@@ -538,7 +538,9 @@
     }
 
     function logEvent(type, detail) {
-      session.log.push({ at: new Date().toISOString(), type, ...detail });
+      const extra = (session.phase === 'wander' && detail && detail.index != null && detail.promptNo == null)
+        ? { promptNo: session.stepIndex + 1 + ROLL_COUNT } : {};
+      session.log.push({ at: new Date().toISOString(), type, ...detail, ...extra });
     }
 
     // ---- AUDIO (short synthesized beep) ----
@@ -696,7 +698,7 @@
       if (!SCRIPTS[session.practice]) {
         showScreen('screen-wander');
         document.getElementById('wander-resume-note').innerHTML = '';
-        document.getElementById('wander-seed').innerHTML = `<b>${session.practice}</b> · heading ${session.inputs.initialDirection || '—'}`;
+        document.getElementById('wander-seed').innerHTML = `<b>${session.practice}</b> · heading ${session.inputs.initialDirection || '—'} · ${session.inputs.subject || '—'}`;
         document.getElementById('wander-counter').textContent = '';
         document.getElementById('wander-directive').textContent =
           `No script written yet for "${session.practice}". Only Drawing is ready in this build.`;
@@ -715,7 +717,8 @@
       return t
         .replace('{{poem}}', session.inputs.poemName || '…')
         .replace('{{dir}}', (session.inputs.initialDirection || '').toLowerCase())
-        .replace('{{direction}}', session.inputs.direction || '…');
+        .replace('{{direction}}', session.inputs.direction || '…')
+        .replace(/\{\{subject\}\}/g, session.inputs.subject || 'tree');
     }
     function fmtMS(total) { const s = Math.max(0, Math.floor(total)); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
 
@@ -725,7 +728,7 @@
 
       if (!isResume && !isBack) {
         stepSnaps[session.stepIndex] = JSON.stringify(session);
-        logEvent('prompt', { index: session.stepIndex + 1, promptNo: session.stepIndex + 2, text: fillText(step.text) });
+        logEvent('prompt', { index: session.stepIndex + 1, promptNo: session.stepIndex + 1 + ROLL_COUNT, text: fillText(step.text) });
       }
 
       const backBtn = document.getElementById('wander-back');
@@ -733,8 +736,8 @@
 
       document.getElementById('wander-resume-note').innerHTML =
         isResume ? '<div class="resume-note">// session resumed</div>' : '';
-      document.getElementById('wander-seed').innerHTML = `<b>${session.practice}</b> · heading ${session.inputs.initialDirection || '—'}`;
-      document.getElementById('wander-counter').textContent = `PROMPT ${session.stepIndex + 2} / ${script.length + 1}`;
+      document.getElementById('wander-seed').innerHTML = `<b>${session.practice}</b> · heading ${session.inputs.initialDirection || '—'} · ${session.inputs.subject || '—'}`;
+      document.getElementById('wander-counter').textContent = `PROMPT ${session.stepIndex + 1 + ROLL_COUNT} / ${script.length + ROLL_COUNT}`;
       document.getElementById('wander-directive').textContent = fillText(step.text);
 
       const action = document.getElementById('wander-action');
@@ -1519,6 +1522,14 @@
       showScreen('screen-summary');
     }
 
+    // prompt number for a log line: new records carry it; older ones had one roll before the wander
+    function pNo(e) { return e.promptNo != null ? e.promptNo : e.index + 1; }
+
+    function photoLabel(s, f) {
+      if (f === 'treePhoto' && s.inputs.subject) return s.inputs.subject.charAt(0).toUpperCase() + s.inputs.subject.slice(1);
+      return PHOTO_LABELS[f];
+    }
+
     let summaryRecord = null;
 
     // print the wander record (iOS: print sheet → Save to Files)
@@ -1550,6 +1561,7 @@
       const rows = [
         ['Practice', s.inputs.wordPair ? s.inputs.wordPair.result : null],
         ['Initial Dir', s.inputs.initialDirection],
+        ['Subject', s.inputs.subject],
         ['Poem Title', s.inputs.poemName],
         ['Poem Text', s.inputs.poemText],
         ['Direction', s.inputs.direction],
@@ -1576,11 +1588,11 @@
         const t = new Date(e.at).toLocaleTimeString();
         let line = '';
         if (e.type === 'prompt') line = `PROMPT ${e.promptNo}: ${escapeHtml(e.text)}`;
-        else if (e.type === 'roll') line = `rolled ${e.value} → <b>${e.result}</b>`;
+        else if (e.type === 'roll') line = `${e.roll ? e.roll + ' roll' : 'rolled'}: ${e.value} → <b>${e.result}</b>${e.source === 'die' ? ' (die)' : e.source === 'input' ? ' (IRL)' : ''}`;
         else if (e.type === 'choose') line = `chose <b>${e.value}</b>`;
-        else if (e.type === 'step') line = `prompt ${e.index + 1}: ${e.text}`;
-        else if (e.type === 'input') line = `prompt ${e.index + 1} · ${e.field} = <b>${(e.value||'(blank)').toString().slice(0,60).replace(/</g,'&lt;')}</b>`;
-        else if (e.type === 'photo') line = `prompt ${e.index + 1} · photo (${(e.size/1024).toFixed(0)} KB)`;
+        else if (e.type === 'step') line = `prompt ${pNo(e)}: ${e.text}`;
+        else if (e.type === 'input') line = `prompt ${pNo(e)} · ${e.field} = <b>${(e.value||'(blank)').toString().slice(0,60).replace(/</g,'&lt;')}</b>`;
+        else if (e.type === 'photo') line = `prompt ${pNo(e)} · photo (${(e.size/1024).toFixed(0)} KB)`;
         else if (e.type === 'timer-start') line = `timer start (${e.label}, ${e.seconds}s)`;
         else if (e.type === 'timer-end') line = `timer end (${e.label})`;
         else if (e.type === 'direction') line = `${e.field || 'direction'} = <b>${e.value}</b>${e.heading != null ? ' ('+e.heading+'°)' : ''}`;
@@ -1608,9 +1620,9 @@
         div.className = 'summary-photo';
         if (blob) {
           const url = URL.createObjectURL(blob);
-          div.innerHTML = `<img src="${url}"><div class="cap">${PHOTO_LABELS[f]}</div>`;
+          div.innerHTML = `<img src="${url}"><div class="cap">${photoLabel(s, f)}</div>`;
         } else {
-          div.innerHTML = `<div class="cap">${PHOTO_LABELS[f]} — photo unavailable</div>`;
+          div.innerHTML = `<div class="cap">${photoLabel(s, f)} — photo unavailable</div>`;
         }
         container.appendChild(div);
       }
@@ -1702,15 +1714,25 @@
       if (c) c.style.transform = `rotateX(${dieSpinX}deg) rotateY(${dieSpinY}deg)`;
     }
 
+    // the die tumbles while held; on release it keeps tumbling for as long as it was held,
+    // losing momentum like a real die, and the number keeps cycling until it comes to rest
+    let dieHoldStart = 0, dieCoasting = false, dieCoastStart = 0, dieCoastMs = 0;
+
     function dieSpin() {
-      dieSpinX += dieVelX;
-      dieSpinY += dieVelY;
+      let k = 1;
+      if (dieCoasting) {
+        const p = Math.min(1, (performance.now() - dieCoastStart) / dieCoastMs);
+        if (p >= 1) { dieSettle(); return; }
+        k = (1 - p) * (1 - p); // ease-out: fast at release, slowing to rest
+      }
+      dieSpinX += dieVelX * k;
+      dieSpinY += dieVelY * k;
       dieApply();
       dieRaf = requestAnimationFrame(dieSpin);
     }
 
     function dieReset() {
-      dieRolling = false; dieHolding = false;
+      dieRolling = false; dieHolding = false; dieCoasting = false;
       if (dieRaf) { cancelAnimationFrame(dieRaf); dieRaf = null; }
       if (dieCycle) { clearInterval(dieCycle); dieCycle = null; }
       if (dieCap) { clearTimeout(dieCap); dieCap = null; }
@@ -1721,7 +1743,7 @@
 
     function dieStart() {
       if (dieRolling || dieLocked || !session) return;
-      dieRolling = true; dieHolding = true;
+      dieRolling = true; dieHolding = true; dieCoasting = false;
       const c = document.getElementById('die-cube');
       if (!c) return;
       c.style.transition = 'none';
@@ -1729,24 +1751,36 @@
       dieVelY = (9 + Math.random() * 6) * (Math.random() < 0.5 ? -1 : 1);
       dieCandidate = 1 + Math.floor(Math.random() * 6);
       dieCycle = setInterval(() => { dieCandidate = 1 + Math.floor(Math.random() * 6); }, 90);
+      dieHoldStart = performance.now();
       dieRaf = requestAnimationFrame(dieSpin);
-      dieCap = setTimeout(dieEnd, 4000); // 4s max roll
+      dieCap = setTimeout(dieEnd, 4000); // holding auto-releases at 4s
       document.getElementById('roll-resolved').innerHTML = '<div class="status-line">// rolling…</div>';
     }
 
+    // release (or the 4s cap): start the coast, same length as the hold
     function dieEnd() {
       if (!dieHolding) return;
       dieHolding = false;
-      if (dieCycle) { clearInterval(dieCycle); dieCycle = null; }
       if (dieCap) { clearTimeout(dieCap); dieCap = null; }
+      const heldMs = Math.min(performance.now() - dieHoldStart, 4000);
+      if (heldMs < 60) { dieSettle(); return; }
+      dieCoasting = true;
+      dieCoastStart = performance.now();
+      dieCoastMs = heldMs;
+    }
+
+    // come to rest on whatever number is live now
+    function dieSettle() {
+      dieCoasting = false;
       if (dieRaf) { cancelAnimationFrame(dieRaf); dieRaf = null; }
+      if (dieCycle) { clearInterval(dieCycle); dieCycle = null; }
       const value = dieCandidate;
       const t = DIE_SHOW[value];
-      dieSpinX += 360 + (t.x - dieMod360(dieSpinX));
-      dieSpinY += 360 + (t.y - dieMod360(dieSpinY));
+      dieSpinX += dieMod360(t.x - dieMod360(dieSpinX));
+      dieSpinY += dieMod360(t.y - dieMod360(dieSpinY));
       const c = document.getElementById('die-cube');
-      if (c) { c.style.transition = 'transform 0.7s cubic-bezier(.18,.9,.22,1)'; dieApply(); }
-      setTimeout(() => { dieRolling = false; resolveRollValue(value, 'die'); }, 720);
+      if (c) { c.style.transition = 'transform 0.65s cubic-bezier(.2,.8,.3,1)'; dieApply(); }
+      setTimeout(() => { dieRolling = false; resolveRollValue(value, 'die'); }, 670);
     }
 
     buildDie();
